@@ -52,3 +52,33 @@ class DeepQNetwork(nn.Module):
 
     def forward(self, x):
         return self.net(x)
+
+
+def load_checkpoint(path, which='best'):
+    """Load a checkpoint from train.py / train_deep.py. Returns (net, ck).
+
+    which: 'best' (highest exact greedy EV snapshot; falls back to the final
+    weights for checkpoints saved before snapshots existed), 'final', or an
+    int episode to load that snapshot.
+    """
+    import torch
+    ck = torch.load(path, weights_only=True)
+    if ck.get('arch') == 'deep':
+        net = DeepQNetwork(hidden_sizes=ck['hidden_sizes'])
+    else:
+        net = QNetwork(hidden_size=ck['hidden_size'])
+    if isinstance(which, int):
+        snaps = dict(ck.get('snapshots', []))
+        if which not in snaps:
+            raise KeyError(f"{path} has no snapshot at episode {which}; "
+                           f"available: {sorted(snaps)}")
+        state = snaps[which]
+    elif which == 'best' and 'best_state_dict' in ck:
+        state = ck['best_state_dict']
+    elif which in ('best', 'final'):
+        state = ck['state_dict']
+    else:
+        raise ValueError(f"which must be 'best', 'final' or an episode int, not {which!r}")
+    net.load_state_dict(state)
+    net.eval()
+    return net, ck

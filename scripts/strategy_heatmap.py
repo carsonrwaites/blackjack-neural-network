@@ -24,7 +24,7 @@ from matplotlib.colors import TwoSlopeNorm
 from cardTools import Hand
 from blackjack_env import state_to_tensor
 from benchmark import basic_strategy_policy
-from model import QNetwork, DeepQNetwork
+from model import load_checkpoint as _load
 
 DEALER_RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'A']
 HARD_TOTALS  = list(range(4, 21))   # 2 cards, no ace counted high
@@ -76,15 +76,15 @@ def model_hit_advantage(net):
     return fn
 
 
-def load_checkpoint(path):
-    ck = torch.load(path, weights_only=True)
+def load_checkpoint(path, which='best'):
+    """(net, label); `which` as in model.load_checkpoint."""
+    net, ck = _load(path, which)
     if ck.get('arch') == 'deep':
-        net   = DeepQNetwork(hidden_sizes=ck['hidden_sizes'])
         label = f"deep{list(ck['hidden_sizes'])}"
     else:
-        net   = QNetwork(hidden_size=ck['hidden_size'])
         label = f"hidden={ck['hidden_size']}"
-    net.load_state_dict(ck['state_dict'])
+    if which == 'best' and 'best_episode' in ck:
+        label += f" @best ep {ck['best_episode']:,}"
     return net, label
 
 

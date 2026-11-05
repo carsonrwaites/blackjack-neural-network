@@ -21,6 +21,7 @@ Usage:
     python scripts/exact_eval.py                       # every checkpoint in models/
     python scripts/exact_eval.py models/qnet_h8.pt     # specific checkpoints
     python scripts/exact_eval.py --detail models/qnet_h8.pt [--top 15]
+    python scripts/exact_eval.py --which final         # final weights instead of best snapshot
     python scripts/exact_eval.py --csv out/            # also write CSVs
 """
 
@@ -264,34 +265,41 @@ def score(p_hit):
             'worst_cost': worst['weighted_regret'] if worst else 0.0}
 
 
-def _load(path):
-    from strategy_heatmap import load_checkpoint
-    return load_checkpoint(path)
+def _load(path, which='best'):
+    """(net, row name). The name notes which snapshot was scored when it isn't the final one."""
+    from model import load_checkpoint
+    net, ck = load_checkpoint(path, which)
+    name = Path(path).stem
+    if isinstance(which, int):
+        name += f" @{which // 1000}k"
+    elif which == 'best' and 'best_episode' in ck:
+        name += f" @{ck['best_episode'] // 1000}k"
+    return net, name
 
 
-def scoring_table(checkpoints, epsilon=EPSILON):
+def scoring_table(checkpoints, epsilon=EPSILON, which='best'):
     from benchmark import basic_strategy_policy
     rows = [('optimal (exact)', score(optimal_table()), None),
             ('basic strategy', score(from_policy(basic_strategy_policy)), None),
             ('random', score(RANDOM_TABLE), None)]
     for path in checkpoints:
-        net, _ = _load(path)
-        rows.append((Path(path).stem, score(from_net(net)), expected_value(from_net(net, epsilon))))
+        net, name = _load(path, which)
+        rows.append((name, score(from_net(net)), expected_value(from_net(net, epsilon))))
     return rows
 
 
 def _print_scoring(rows, epsilon):
-    print(f"{'policy':<22}{'EV':>9}{'gap':>9}{f'eps={epsilon} EV':>12}{'mistakes':>10}   "
+    print(f"{'policy':<22}{'EV':>9}{'gap':>9}{f'eps={epsilon} EV':>13}{'mistakes':>10}   "
           f"biggest mistake (cost/hand)")
     for name, s, eps_ev in rows:
         eps = f"{eps_ev:+.4f}" if eps_ev is not None else ''
         worst = f"{s['worst']} ({s['worst_cost']:.5f})" if s['mistakes'] else '-'
-        print(f"{name:<22}{s['ev']:+9.4f}{s['gap']:9.5f}{eps:>12}{s['mistakes']:>10}   {worst}")
+        print(f"{name:<22}{s['ev']:+9.4f}{s['gap']:9.5f}{eps:>13}{s['mistakes']:>10}   {worst}")
 
 
-def _print_detail(path, top):
+def _print_detail(path, top, which='best'):
     from benchmark import basic_strategy_policy
-    net, _ = _load(path)
+    net, name = _load(path, which)
     rows = state_report(from_net(net), net=net, basic=from_policy(basic_strategy_policy))
     rows.sort(key=lambda r: -r['weighted_regret'])
     print(f"\n{Path(path).stem}: top {top} states by cost (weighted regret)")
@@ -319,15 +327,18 @@ def main(argv=None):
                     help='print the per-state table for a checkpoint (repeatable)')
     ap.add_argument('--top', type=int, default=15, help='rows in each --detail table')
     ap.add_argument('--epsilon', type=float, default=EPSILON, help='epsilon for the epsilon-greedy EV column')
+    ap.add_argument('--which', default='best', choices=['best', 'final'],
+                    help="weights to score: 'best' snapshot (default; old checkpoints "
+                         "without snapshots use their final weights) or 'final'")
     ap.add_argument('--csv', metavar='DIR', help='also write scores.csv and per-state CSVs here')
     a = ap.parse_args(argv)
 
     root = Path(__file__).resolve().parent.parent
     ckpts = a.checkpoints or sorted(str(p) for p in (root / 'models').glob('*.pt'))
-    rows = scoring_table(ckpts, a.epsilon)
+    rows = scoring_table(ckpts, a.epsilon, a.which)
     _print_scoring(rows, a.epsilon)
 
-    details = {path: _print_detail(path, a.top) for path in a.detail}
+    details = {path: _print_detail(path, a.top, a.which) for path in a.detail}
 
     if a.csv:
         out = Path(a.csv)

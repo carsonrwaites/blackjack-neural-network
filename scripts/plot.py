@@ -25,9 +25,10 @@ def _arch_label(ck):
 
 
 def load_checkpoint(path):
+    """(episodes, nets, label, greedy) where greedy is [(episode, exact EV)] or [] for old checkpoints."""
     ck = torch.load(path, weights_only=True)
     episodes, nets = zip(*ck['history'])
-    return list(episodes), list(nets), _arch_label(ck)
+    return list(episodes), list(nets), _arch_label(ck), list(ck.get('greedy_history', []))
 
 
 def get_baselines(baseline_hands=BASELINE_HANDS, cache_path=BASELINE_CACHE):
@@ -75,15 +76,28 @@ def plot_runs(checkpoint_paths, baseline_hands=BASELINE_HANDS):
         ax.axhspan(baseline['ci_low'], baseline['ci_high'], color=color, alpha=0.15,
                    linewidth=0)
 
+    from exact_eval import expected_value, optimal_table
+    opt = expected_value(optimal_table())
+    ax.axhline(opt, color='black', linestyle=':', linewidth=1.2,
+               label=f"Optimal, exact ({opt:+.4f})")
+
     colors = plt.rcParams['axes.prop_cycle'].by_key()['color']
     for i, path in enumerate(checkpoint_paths):
-        episodes, nets, label = load_checkpoint(path)
-        ax.plot(episodes, nets, color=colors[i % len(colors)],
-                marker='o', markersize=4, linewidth=1.5,
-                label=label)
+        episodes, nets, label, greedy = load_checkpoint(path)
+        color = colors[i % len(colors)]
+        if greedy:
+            # Exact greedy EV is the real learning curve; the exploration-inclusive
+            # log is drawn faintly for comparison with older runs.
+            ax.plot(episodes, nets, color=color, alpha=0.35, linewidth=1, linestyle='--')
+            g_ep, g_ev = zip(*greedy)
+            ax.plot(g_ep, g_ev, color=color, marker='o', markersize=3, linewidth=1.5,
+                    label=f"{label} (exact greedy EV)")
+        else:
+            ax.plot(episodes, nets, color=color, marker='o', markersize=4, linewidth=1.5,
+                    label=f"{label} (logged net, with exploration)")
 
     ax.set_xlabel('Episode')
-    ax.set_ylabel('Net  (win rate − loss rate)')
+    ax.set_ylabel('EV per hand  (win rate − loss rate)')
     ax.set_title('Training curves vs. baselines')
     ax.legend()
     ax.grid(True, alpha=0.3)

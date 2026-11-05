@@ -175,8 +175,9 @@ class TestTrainingIntegration:
 # ---------------------------------------------------------------------------
 
 def _short_train(module, tmp_path, name, **kwargs):
-    with patch(f'{module.__name__}.NUM_EPISODES', 300), \
-         patch(f'{module.__name__}.LOG_FREQ', 300):
+    # Both scripts share train.run_training, so the loop constants live in train.
+    with patch('train.NUM_EPISODES', 300), \
+         patch('train.LOG_FREQ', 300):
         path = str(tmp_path / name)
         net = module.train(save_path=path, **kwargs)
     return net, torch.load(path, weights_only=True)
@@ -244,3 +245,101 @@ class TestSeedingAndArgs:
         assert (a.hidden, a.seed, a.gamma, a.out) == (16, 3, 1.0, None)
         d = train_deep.parse_args(['--hidden', '32', '32', '16', '--out', 'x.pt'])
         assert d.hidden == [32, 32, 16] and d.out == 'x.pt'
+
+
+# ---------------------------------------------------------------------------
+# Exact greedy scoring, snapshots, schedules, checkpoint loading
+# ---------------------------------------------------------------------------
+
+def _snap_train(tmp_path, name='s.pt', episodes=1000, **kwargs):
+    import train
+    with patch('train.NUM_EPISODES', episodes), \
+         patch('train.LOG_FREQ', 500), \
+         patch('train.EVAL_FREQ', 250):
+        path = tmp_path / name
+        train.train(hidden_size=4, save_path=str(path), **kwargs)
+    return path, torch.load(path, weights_only=True)
+
+
+class TestSnapshots:
+    def test_every_eval_point_recorded_even_on_skipped_hands(self, tmp_path):
+        # Regression: periodic work used to sit after `continue` for skipped
+        # hands, so ~9% of log points were silently dropped.
+        _, ck = _snap_train(tmp_path, seed=0)
+        assert [e for e, _ in ck['greedy_history']] == [250, 500, 750, 1000]
+        assert [e for e, _ in ck['snapshots']] == [250, 500, 750, 1000]
+        assert [e for e, _ in ck['history']] == [500, 1000]
+
+    def test_best_is_max_of_greedy_history(self, tmp_path):
+        _, ck = _snap_train(tmp_path, seed=0)
+        ev, ep = max((ev, ep) for ep, ev in ck['greedy_history'])
+        assert ck['best_ev'] == ev
+        assert dict(ck['greedy_history'])[ck['best_episode']] == ev
+
+    def test_stored_evs_reproduce_from_weights(self, tmp_path):
+        from model import load_checkpoint
+        from train import greedy_ev
+        path, ck = _snap_train(tmp_path, seed=0)
+        best, _ = load_checkpoint(path, 'best')
+        final, _ = load_checkpoint(path, 'final')
+        snap, _ = load_checkpoint(path, 500)
+        assert greedy_ev(best) == pytest.approx(ck['best_ev'])
+        assert greedy_ev(final) == pytest.approx(ck['final_ev'])
+        assert greedy_ev(snap) == pytest.approx(dict(ck['greedy_history'])[500])
+
+    def test_scoring_does_not_change_the_run(self, tmp_path):
+        # Exact scoring uses no RNG, so a seeded run is identical with or without it.
+        import train
+        _, a = _snap_train(tmp_path, 'a.pt', seed=5)
+        with patch('train.NUM_EPISODES', 1000), patch('train.LOG_FREQ', 500), \
+             patch('train.EVAL_FREQ', 10**9):
+            train.train(hidden_size=4, seed=5, save_path=str(tmp_path / 'b.pt'))
+        b = torch.load(tmp_path / 'b.pt', weights_only=True)
+        for k in a['state_dict']:
+            assert torch.equal(a['state_dict'][k], b['state_dict'][k])
+
+    def test_schedule_settings_recorded(self, tmp_path):
+        _, ck = _snap_train(tmp_path, seed=0, eps_end=0.01, lr_end=1e-4, episodes=500)
+        assert ck['eps_end'] == 0.01 and ck['lr_end'] == 1e-4 and ck['episodes'] == 500
+
+    def test_lr_decays_to_lr_end(self, tmp_path):
+        import train
+        seen = []
+        orig = train._update
+        def spy(policy_net, target_net, optimizer, buffer, gamma=None):
+            seen.append(optimizer.param_groups[0]['lr'])
+            return orig(policy_net, target_net, optimizer, buffer, gamma)
+        with patch('train._update', side_effect=spy):
+            _snap_train(tmp_path, seed=0, lr_end=1e-4, episodes=500)
+        assert seen[0] > seen[-1]
+        assert seen[-1] == pytest.approx(1e-4, rel=0.01)
+
+    def test_eps_end_flag_parses(self):
+        import train
+        a = train.parse_args(['--eps-end', '0.01', '--lr-end', '1e-4', '--episodes', '50000'])
+        assert (a.eps_end, a.lr_end, a.episodes) == (0.01, 1e-4, 50000)
+
+
+class TestLoadCheckpoint:
+    def test_old_checkpoint_falls_back_to_final(self, tmp_path):
+        from model import load_checkpoint
+        net = QNetwork(4)
+        torch.save({'state_dict': net.state_dict(), 'hidden_size': 4, 'history': []},
+                   tmp_path / 'old.pt')
+        loaded, _ = load_checkpoint(tmp_path / 'old.pt')   # which='best' default
+        assert torch.equal(loaded.net[0].weight, net.net[0].weight)
+
+    def test_missing_snapshot_raises(self, tmp_path):
+        from model import load_checkpoint
+        path, _ = _snap_train(tmp_path, seed=0)
+        with pytest.raises(KeyError):
+            load_checkpoint(path, 123)
+
+    def test_deep_checkpoint(self, tmp_path):
+        import train_deep
+        from model import DeepQNetwork, load_checkpoint
+        with patch('train.NUM_EPISODES', 500), patch('train.LOG_FREQ', 500), \
+             patch('train.EVAL_FREQ', 250):
+            train_deep.train(hidden_sizes=[8, 4], seed=0, save_path=str(tmp_path / 'd.pt'))
+        net, ck = load_checkpoint(tmp_path / 'd.pt')
+        assert isinstance(net, DeepQNetwork) and 'best_state_dict' in ck
