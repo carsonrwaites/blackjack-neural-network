@@ -1,3 +1,4 @@
+import argparse
 import random
 from collections import deque
 
@@ -8,22 +9,24 @@ from blackjack_env import BlackjackEnv
 from model import QNetwork
 
 # --- Hyperparameters ---------------------------------------------------------
-HIDDEN_SIZE        = 3
+HIDDEN_SIZE        = 8         # default; override with --hidden
 LR                 = 1e-3
 GAMMA              = 0.99
 EPS_START          = 1.0
 EPS_END            = 0.05
-EPS_DECAY_EPISODES = 100_000   # linear decay; pure exploitation from here on
+EPS_DECAY_EPISODES = 100_000   # linear decay to EPS_END, which then holds for the rest of training
 BUFFER_SIZE        = 10_000
 BATCH_SIZE         = 64
 TARGET_UPDATE_FREQ = 1_000     # steps between target-net syncs
 NUM_EPISODES       = 200_000
 LOG_FREQ           = 10_000    # episodes between progress prints
-SAVE_PATH          = f'models/qnet_h{HIDDEN_SIZE}.pt'
+SAVE_PATH          = None      # None → models/qnet_h{hidden}.pt; override with --out
 # -----------------------------------------------------------------------------
 
 
-def _update(policy_net, target_net, optimizer, buffer):
+def _update(policy_net, target_net, optimizer, buffer, gamma=None):
+    if gamma is None:
+        gamma = GAMMA
     batch = random.sample(buffer, BATCH_SIZE)
     states, actions, rewards, next_states, dones = zip(*batch)
 
@@ -41,7 +44,7 @@ def _update(policy_net, target_net, optimizer, buffer):
     if non_terminal.any():
         nt_next = torch.stack([s for s, d in zip(next_states, dones) if not d])
         with torch.no_grad():
-            targets[non_terminal] += GAMMA * target_net(nt_next).max(dim=1).values
+            targets[non_terminal] += gamma * target_net(nt_next).max(dim=1).values
 
     loss = F.mse_loss(q_current, targets)
     optimizer.zero_grad()
@@ -49,10 +52,28 @@ def _update(policy_net, target_net, optimizer, buffer):
     optimizer.step()
 
 
-def train():
+def seed_everything(seed=None):
+    """Seed Python's and torch's RNGs (the shoe shuffles with `random`).
+
+    With seed=None a fresh seed is drawn, so every run is still reproducible
+    from the seed stored in its checkpoint. Returns the seed used.
+    """
+    if seed is None:
+        seed = random.SystemRandom().randrange(2**31)
+    random.seed(seed)
+    torch.manual_seed(seed)
+    return seed
+
+
+def train(hidden_size=None, seed=None, gamma=None, save_path=None):
+    hidden_size = HIDDEN_SIZE if hidden_size is None else hidden_size
+    gamma       = GAMMA if gamma is None else gamma
+    save_path   = save_path or SAVE_PATH or f'models/qnet_h{hidden_size}.pt'
+    seed        = seed_everything(seed)
+
     env        = BlackjackEnv()
-    policy_net = QNetwork(HIDDEN_SIZE)
-    target_net = QNetwork(HIDDEN_SIZE)
+    policy_net = QNetwork(hidden_size)
+    target_net = QNetwork(hidden_size)
     target_net.load_state_dict(policy_net.state_dict())
     target_net.eval()
 
@@ -65,7 +86,7 @@ def train():
     skipped        = 0
 
     print(f"Training for {NUM_EPISODES:,} episodes  "
-          f"(hidden={HIDDEN_SIZE}, lr={LR}, γ={GAMMA})")
+          f"(hidden={hidden_size}, lr={LR}, γ={gamma}, seed={seed})")
 
     for episode in range(1, NUM_EPISODES + 1):
         eps = max(EPS_END,
@@ -96,7 +117,7 @@ def train():
                 target_net.load_state_dict(policy_net.state_dict())
 
             if len(buffer) >= BATCH_SIZE:
-                _update(policy_net, target_net, optimizer, buffer)
+                _update(policy_net, target_net, optimizer, buffer, gamma)
 
         log_rewards.append(reward)
 
@@ -113,13 +134,25 @@ def train():
             log_rewards.clear()
 
     torch.save({'state_dict': policy_net.state_dict(),
-                'hidden_size': HIDDEN_SIZE,
+                'hidden_size': hidden_size,
+                'seed': seed,
+                'gamma': gamma,
                 'history': history},
-               SAVE_PATH)
+               save_path)
     print(f"\nDone. {skipped:,} hands skipped (dealer BJ / player natural). "
-          f"Model saved → {SAVE_PATH}")
+          f"Model saved → {save_path}")
     return policy_net
 
 
+def parse_args(argv=None):
+    ap = argparse.ArgumentParser(description='Train a single-hidden-layer blackjack DQN.')
+    ap.add_argument('--hidden', type=int, default=HIDDEN_SIZE, help=f'hidden units (default {HIDDEN_SIZE})')
+    ap.add_argument('--seed', type=int, default=None, help='RNG seed (default: random, stored in checkpoint)')
+    ap.add_argument('--gamma', type=float, default=GAMMA, help=f'discount factor (default {GAMMA})')
+    ap.add_argument('--out', default=None, help='checkpoint path (default models/qnet_h{hidden}.pt)')
+    return ap.parse_args(argv)
+
+
 if __name__ == '__main__':
-    train()
+    a = parse_args()
+    train(hidden_size=a.hidden, seed=a.seed, gamma=a.gamma, save_path=a.out)

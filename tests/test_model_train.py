@@ -168,3 +168,79 @@ class TestTrainingIntegration:
         state = torch.randn(INPUT_SIZE)
         actions = {net(state.unsqueeze(0)).argmax().item() for _ in range(10)}
         assert len(actions) == 1  # same state always picks same action
+
+
+# ---------------------------------------------------------------------------
+# Seeding and command-line arguments
+# ---------------------------------------------------------------------------
+
+def _short_train(module, tmp_path, name, **kwargs):
+    with patch(f'{module.__name__}.NUM_EPISODES', 300), \
+         patch(f'{module.__name__}.LOG_FREQ', 300):
+        path = str(tmp_path / name)
+        net = module.train(save_path=path, **kwargs)
+    return net, torch.load(path, weights_only=True)
+
+
+class TestSeedingAndArgs:
+    def test_same_seed_gives_identical_weights(self, tmp_path):
+        import train
+        _, a = _short_train(train, tmp_path, 'a.pt', hidden_size=4, seed=123)
+        _, b = _short_train(train, tmp_path, 'b.pt', hidden_size=4, seed=123)
+        for k in a['state_dict']:
+            assert torch.equal(a['state_dict'][k], b['state_dict'][k])
+
+    def test_different_seeds_give_different_weights(self, tmp_path):
+        import train
+        _, a = _short_train(train, tmp_path, 'a.pt', hidden_size=4, seed=1)
+        _, b = _short_train(train, tmp_path, 'b.pt', hidden_size=4, seed=2)
+        assert not torch.equal(a['state_dict']['net.0.weight'], b['state_dict']['net.0.weight'])
+
+    def test_checkpoint_records_seed_gamma_and_hidden(self, tmp_path):
+        import train
+        _, ck = _short_train(train, tmp_path, 'c.pt', hidden_size=5, seed=7, gamma=1.0)
+        assert ck['seed'] == 7
+        assert ck['gamma'] == 1.0
+        assert ck['hidden_size'] == 5
+
+    def test_unseeded_run_still_records_a_seed(self, tmp_path):
+        import train
+        _, ck = _short_train(train, tmp_path, 'd.pt', hidden_size=4)
+        assert isinstance(ck['seed'], int)
+
+    def test_deep_checkpoint_records_seed_gamma_and_sizes(self, tmp_path):
+        import train_deep
+        from model import DeepQNetwork
+        net, ck = _short_train(train_deep, tmp_path, 'e.pt',
+                               hidden_sizes=[8, 4], seed=9, gamma=1.0)
+        assert isinstance(net, DeepQNetwork)
+        assert ck['arch'] == 'deep'
+        assert tuple(ck['hidden_sizes']) == (8, 4)
+        assert ck['seed'] == 9 and ck['gamma'] == 1.0
+
+    def test_update_uses_gamma_argument(self):
+        """Target = r + gamma·max Q_target(s'); with lr=0 the loss reveals the target."""
+        policy_net, target_net = QNetwork(), QNetwork()
+        for net, out_bias in ((policy_net, 0.0), (target_net, 1.0)):
+            for p in net.parameters():
+                torch.nn.init.zeros_(p)
+            with torch.no_grad():
+                net.net[2].bias.fill_(out_bias)
+        buffer = _make_buffer(n_terminal=0, n_nonterminal=BATCH_SIZE)
+
+        losses = []
+        orig = torch.nn.functional.mse_loss
+        def spy(a, b):
+            losses.append(b.clone())
+            return orig(a, b)
+        opt = torch.optim.SGD(policy_net.parameters(), lr=0.0)
+        with patch('train.F.mse_loss', side_effect=spy):
+            _update(policy_net, target_net, opt, buffer, gamma=0.5)
+        assert torch.allclose(losses[0], torch.full((BATCH_SIZE,), 0.5))
+
+    def test_parse_args(self):
+        import train, train_deep
+        a = train.parse_args(['--hidden', '16', '--seed', '3', '--gamma', '1.0'])
+        assert (a.hidden, a.seed, a.gamma, a.out) == (16, 3, 1.0, None)
+        d = train_deep.parse_args(['--hidden', '32', '32', '16', '--out', 'x.pt'])
+        assert d.hidden == [32, 32, 16] and d.out == 'x.pt'

@@ -1,3 +1,4 @@
+import argparse
 import random
 from collections import deque
 
@@ -6,28 +7,34 @@ import torch.nn.functional as F
 
 from blackjack_env import BlackjackEnv
 from model import DeepQNetwork
-from train import _update
+from train import _update, seed_everything
 
 # --- Hyperparameters ---------------------------------------------------------
-HIDDEN_SIZES       = (16, 16, 8)
+HIDDEN_SIZES       = (16, 16, 8)  # default; override with --hidden 16 16 8
 LR                 = 1e-3
 GAMMA              = 0.99
 EPS_START          = 1.0
 EPS_END            = 0.05
-EPS_DECAY_EPISODES = 100_000   # linear decay; pure exploitation from here on
+EPS_DECAY_EPISODES = 100_000   # linear decay to EPS_END, which then holds for the rest of training
 BUFFER_SIZE        = 10_000
 BATCH_SIZE         = 64
 TARGET_UPDATE_FREQ = 1_000     # steps between target-net syncs
 NUM_EPISODES       = 200_000
 LOG_FREQ           = 10_000    # episodes between progress prints
-SAVE_PATH          = f"models/qnet_deep_{'-'.join(map(str, HIDDEN_SIZES))}.pt"
+SAVE_PATH          = None      # None → models/qnet_deep_{a-b-c}.pt; override with --out
 # -----------------------------------------------------------------------------
 
 
-def train():
+def train(hidden_sizes=None, seed=None, gamma=None, save_path=None):
+    hidden_sizes = tuple(HIDDEN_SIZES if hidden_sizes is None else hidden_sizes)
+    gamma        = GAMMA if gamma is None else gamma
+    save_path    = (save_path or SAVE_PATH
+                    or f"models/qnet_deep_{'-'.join(map(str, hidden_sizes))}.pt")
+    seed         = seed_everything(seed)
+
     env        = BlackjackEnv()
-    policy_net = DeepQNetwork(HIDDEN_SIZES)
-    target_net = DeepQNetwork(HIDDEN_SIZES)
+    policy_net = DeepQNetwork(hidden_sizes)
+    target_net = DeepQNetwork(hidden_sizes)
     target_net.load_state_dict(policy_net.state_dict())
     target_net.eval()
 
@@ -40,7 +47,7 @@ def train():
     skipped        = 0
 
     print(f"Training for {NUM_EPISODES:,} episodes  "
-          f"(hidden={HIDDEN_SIZES}, lr={LR}, γ={GAMMA})")
+          f"(hidden={hidden_sizes}, lr={LR}, γ={gamma}, seed={seed})")
 
     for episode in range(1, NUM_EPISODES + 1):
         eps = max(EPS_END,
@@ -71,7 +78,7 @@ def train():
                 target_net.load_state_dict(policy_net.state_dict())
 
             if len(buffer) >= BATCH_SIZE:
-                _update(policy_net, target_net, optimizer, buffer)
+                _update(policy_net, target_net, optimizer, buffer, gamma)
 
         log_rewards.append(reward)
 
@@ -89,13 +96,26 @@ def train():
 
     torch.save({'state_dict': policy_net.state_dict(),
                 'arch': 'deep',
-                'hidden_sizes': HIDDEN_SIZES,
+                'hidden_sizes': hidden_sizes,
+                'seed': seed,
+                'gamma': gamma,
                 'history': history},
-               SAVE_PATH)
+               save_path)
     print(f"\nDone. {skipped:,} hands skipped (dealer BJ / player natural). "
-          f"Model saved → {SAVE_PATH}")
+          f"Model saved → {save_path}")
     return policy_net
 
 
+def parse_args(argv=None):
+    ap = argparse.ArgumentParser(description='Train a multi-layer blackjack DQN.')
+    ap.add_argument('--hidden', type=int, nargs='+', default=list(HIDDEN_SIZES),
+                    help=f"hidden layer sizes (default {' '.join(map(str, HIDDEN_SIZES))})")
+    ap.add_argument('--seed', type=int, default=None, help='RNG seed (default: random, stored in checkpoint)')
+    ap.add_argument('--gamma', type=float, default=GAMMA, help=f'discount factor (default {GAMMA})')
+    ap.add_argument('--out', default=None, help='checkpoint path (default models/qnet_deep_{a-b-c}.pt)')
+    return ap.parse_args(argv)
+
+
 if __name__ == '__main__':
-    train()
+    a = parse_args()
+    train(hidden_sizes=a.hidden, seed=a.seed, gamma=a.gamma, save_path=a.out)
