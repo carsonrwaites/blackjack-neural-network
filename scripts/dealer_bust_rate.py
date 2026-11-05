@@ -57,8 +57,9 @@ def main(checkpoint_path, trials):
     shoe = Shoe()
     bust_rates = {rank: dealer_bust_rate(rank, trials, shoe) for rank in DEALER_RANKS}
 
-    net, hidden_size = load_checkpoint(checkpoint_path)
+    net, _ = load_checkpoint(checkpoint_path)
     W1, b1, W2, b2 = get_weights(net)
+    hidden_size = W1.shape[0]
     # The "attack" unit is the one with positive hit_polarity; if several
     # qualify, pick the one whose dealer-threshold spread is widest (most
     # dealer-sensitive), since that's the one actually carrying dealer info.
