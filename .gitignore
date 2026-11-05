@@ -3,9 +3,8 @@
 
 *.pt
 scripts/baseline_cache.json
-USAGE.md
 CLAUDE.md
-blackjack_rl_spec.md
+docs/
 
 models/
 
