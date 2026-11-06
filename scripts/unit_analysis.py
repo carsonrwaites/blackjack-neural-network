@@ -101,42 +101,84 @@ def plot_unit_activations(W1, b1, W2, b2, hidden_size):
     return fig
 
 
-def plot_threshold_table(W1, b1, hidden_size):
-    """Fig 2: per-unit, per-dealer-rank ReLU threshold total (closed form)."""
-    fig, axes = plt.subplots(1, 2, figsize=(9.5, 1.3 + 0.55 * hidden_size))
+def plot_threshold_effect(W1, b1, W2, hidden_size):
+    """Fig 2: per-unit, per-dealer-rank ReLU threshold total (closed form),
+    colored by what the unit does once it fires.
 
-    for ax, kind in zip(axes, ['Hard', 'Soft']):
+    Past its threshold a unit adds polarity * slope * (total - t) to
+    Q[hit] - Q[stand]. Both factors are independent of dealer rank and
+    softness, so the gain per point of total deeper past t,
+    g = polarity * |slope|, is one number per unit (row label); its sign
+    matches the HIT/STAND effect whichever side the unit fires on. Cell color is the push the unit delivers at the far end
+    of the range: polarity * max(relu(z(lo)), relu(z(hi))). That also covers
+    ON cells (always-on tilt); off cells deliver nothing and stay blank.
+    """
+    hit_polarity = W2[1] - W2[0]
+    slopes = W1[:, 0] / 21.0
+    gains  = hit_polarity * np.abs(slopes)
+
+    pushes, annots = {}, {}
+    for kind in ['Hard', 'Soft']:
         is_soft = kind == 'Soft'
         lo, hi = TOTAL_RANGE[kind]
-        table  = np.full((hidden_size, len(DEALER_RANKS)), np.nan)
-        annots = [[None] * len(DEALER_RANKS) for _ in range(hidden_size)]
-
+        push = np.full((hidden_size, len(DEALER_RANKS)), np.nan)
+        text = [[None] * len(DEALER_RANKS) for _ in range(hidden_size)]
         for i in range(hidden_size):
             for k, rank in enumerate(DEALER_RANKS):
                 t = unit_threshold(W1, b1, i, is_soft, rank)
-                in_range = t is not None and lo <= t <= hi
-                if in_range:
-                    annots[i][k] = f'{t:.1f}'
-                    table[i, k]  = t
+                z_lo = unit_preactivation(W1, b1, i, lo, is_soft, rank)
+                z_hi = unit_preactivation(W1, b1, i, hi, is_soft, rank)
+                z_edge = max(z_lo, z_hi, 0.0)
+                if t is not None and lo <= t <= hi:
+                    text[i][k] = f'{t:.1f}'
                 else:
-                    z_mid = unit_preactivation(W1, b1, i, (lo + hi) / 2, is_soft, rank)
-                    annots[i][k] = 'ON' if z_mid > 0 else 'off'
+                    text[i][k] = 'ON' if z_edge > 0 else 'off'
+                if z_edge > 0:
+                    push[i, k] = hit_polarity[i] * z_edge
+        pushes[kind], annots[kind] = push, text
 
-        im = ax.imshow(table, cmap='viridis', aspect='auto', vmin=lo, vmax=hi)
+    vmax = max(np.nanmax(np.abs(p)) if np.any(~np.isnan(p)) else 0.0 for p in pushes.values())
+    vmax = max(vmax, 1e-9)
+
+    def row_label(i):
+        if abs(slopes[i]) < 1e-9:
+            return f'Unit {i}: flat'
+        side   = '≥t' if slopes[i] > 0 else '≤t'
+        effect = 'HIT' if hit_polarity[i] > 0 else 'STAND'
+        return f'Unit {i}: fires {side} → {effect}, {gains[i]:+.2f}/pt past t'
+
+    fig, axes = plt.subplots(1, 2, figsize=(12, 1.9 + 0.55 * hidden_size), layout='constrained')
+    cmap = plt.get_cmap('RdBu_r')  # red = toward hit, blue = toward stand
+
+    for col, (ax, kind) in enumerate(zip(axes, ['Hard', 'Soft'])):
+        push = pushes[kind]
+        im = ax.imshow(push, cmap=cmap, aspect='auto', vmin=-vmax, vmax=vmax)
         for i in range(hidden_size):
             for k in range(len(DEALER_RANKS)):
-                text  = annots[i][k]
-                color = 'white' if text not in ('ON', 'off') else ('#7fffd4' if text == 'ON' else '#999999')
-                ax.text(k, i, text, ha='center', va='center', fontsize=7, color=color)
+                label = annots[kind][i][k]
+                if label == 'off':
+                    color = '#999999'
+                else:
+                    color = 'white' if abs(push[i, k]) > 0.55 * vmax else 'black'
+                ax.text(k, i, label, ha='center', va='center', fontsize=7, color=color)
 
         ax.set_xticks(range(len(DEALER_RANKS)))
         ax.set_xticklabels(DEALER_RANKS, fontsize=7)
         ax.set_yticks(range(hidden_size))
-        ax.set_yticklabels([f'Unit {i}' for i in range(hidden_size)], fontsize=7)
+        if col == 0:
+            ax.set_yticklabels([row_label(i) for i in range(hidden_size)], fontsize=7)
+        else:
+            ax.set_yticklabels([])
         ax.set_xlabel('Dealer upcard', fontsize=8)
-        ax.set_title(f'{kind} — ReLU threshold total\n(ON/off = never crosses zero in range)', fontsize=8)
+        ax.set_title(f'{kind}: threshold total, colored by push at range edge\n'
+                     f'(ON = active across whole range, off = never fires)', fontsize=8)
 
-    fig.tight_layout()
+    cbar = fig.colorbar(im, ax=axes, fraction=0.025, pad=0.01)
+    cbar.set_label('Push on Q[hit] − Q[stand] at range edge\n(red = toward hit, blue = toward stand)',
+                   fontsize=7)
+    cbar.ax.tick_params(labelsize=6)
+    fig.suptitle('Row label: which side of t the unit fires on, what it pushes toward, '
+                 'and its gain per point of total past t', fontsize=8)
     return fig
 
 
@@ -187,7 +229,7 @@ def main(path):
     hidden_size = W1.shape[0]
 
     plot_unit_activations(W1, b1, W2, b2, hidden_size)
-    plot_threshold_table(W1, b1, hidden_size)
+    plot_threshold_effect(W1, b1, W2, hidden_size)
     plot_reconstruction(net, W1, b1, W2, b2, hidden_size)
 
     plt.show()
