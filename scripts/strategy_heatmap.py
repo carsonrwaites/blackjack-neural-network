@@ -100,6 +100,8 @@ def load_checkpoint(path, which='best'):
         label = f"deep{list(ck['hidden_sizes'])}"
     else:
         label = f"hidden={ck['hidden_size']}"
+        if ck.get('blind_units'):
+            label += f", {ck['blind_units']} dealer-blind"
     if which == 'best' and 'best_episode' in ck:
         label += f" @best ep {ck['best_episode']:,}"
     return net, label

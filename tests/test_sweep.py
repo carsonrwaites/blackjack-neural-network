@@ -47,3 +47,28 @@ def test_summarize_groups_by_config_and_skips_old(tmp_path):
     assert rows[0]['config'] == 'h4_g1_eps0.05_lrconst'
     assert rows[0]['best_gap'] == pytest.approx(opt + 0.056)
     assert rows[0]['final_gap'] == pytest.approx(opt + 0.061)
+
+
+def test_blind_units_names_and_commands(tmp_path):
+    assert sweep.config_name((4,), 1.0, 0.01, None, 0) == 'h4_g1_eps0.01_lrconst'
+    assert sweep.config_name((4,), 1.0, 0.01, None, 2) == 'h4_b2_g1_eps0.01_lrconst'
+    runs = sweep.build_runs([4], [1, 2], [1.0], [0.01], [None], 1000, tmp_path, [0, 1, 2])
+    assert len(runs) == 6 and len({o for o, _ in runs}) == 6
+    blind = {o.name: c[c.index('--blind-units') + 1] for o, c in runs if '--blind-units' in c}
+    assert blind == {'h4_b1_g1_eps0.01_lrconst_s1.pt': '1', 'h4_b1_g1_eps0.01_lrconst_s2.pt': '1',
+                     'h4_b2_g1_eps0.01_lrconst_s1.pt': '2', 'h4_b2_g1_eps0.01_lrconst_s2.pt': '2'}
+
+
+def test_blind_units_rejected_for_deep_or_too_many(tmp_path):
+    with pytest.raises(ValueError):
+        sweep.build_runs([16, 8], [1], [1.0], [0.05], [None], 1000, tmp_path, [1])
+    with pytest.raises(ValueError):
+        sweep.build_runs([4], [1], [1.0], [0.05], [None], 1000, tmp_path, [5])
+
+
+def test_summarize_separates_blind_configs(tmp_path):
+    _fake_ck(tmp_path / 'a.pt', 1, -0.060, -0.055)
+    ck = torch.load(tmp_path / 'a.pt', weights_only=True)
+    torch.save({**ck, 'blind_units': 2}, tmp_path / 'b.pt')
+    _, rows = sweep.summarize(sorted(tmp_path.glob('*.pt')))
+    assert sorted(r['config'] for r in rows) == ['h4_b2_g1_eps0.05_lrconst', 'h4_g1_eps0.05_lrconst']

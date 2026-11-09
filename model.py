@@ -1,6 +1,8 @@
+import torch
 import torch.nn as nn
 
 INPUT_SIZE = 12  # player_total_norm + is_soft + 10-dim dealer one-hot
+DEALER_SLICE = slice(2, 12)  # input columns holding the dealer one-hot
 
 
 class QNetwork(nn.Module):
@@ -12,15 +14,33 @@ class QNetwork(nn.Module):
     For the strategy heatmap, use output[1] - output[0] (hit advantage).
     For weight interpretation, the per-unit hit preference in the output
     layer is w_hit_i - w_stand_i.
+
+    blind_units=K makes hidden units 0..K-1 dealer-blind: their weights from
+    the dealer one-hot are zeroed at construction and a gradient hook keeps
+    them at exactly zero, so each such unit is a function of player total and
+    softness only (one threshold for every upcard). The stored weights stay
+    zero, so weight-reading analysis needs no special case. The state_dict
+    layout is unchanged; checkpoints record K as 'blind_units'.
     """
 
-    def __init__(self, hidden_size=8):
+    def __init__(self, hidden_size=8, blind_units=0):
         super().__init__()
+        if not 0 <= blind_units <= hidden_size:
+            raise ValueError(f"blind_units must be in 0..{hidden_size}, not {blind_units}")
+        self.blind_units = blind_units
         self.net = nn.Sequential(
             nn.Linear(INPUT_SIZE, hidden_size),
             nn.ReLU(),
             nn.Linear(hidden_size, 2),
         )
+        self.dealer_mask = None
+        if blind_units:
+            mask = torch.ones(hidden_size, INPUT_SIZE)
+            mask[:blind_units, DEALER_SLICE] = 0.0
+            with torch.no_grad():
+                self.net[0].weight.mul_(mask)
+            self.net[0].weight.register_hook(lambda g: g * mask)
+            self.dealer_mask = mask   # 0 where a weight must stay zero
 
     def forward(self, x):
         return self.net(x)
@@ -66,7 +86,7 @@ def load_checkpoint(path, which='best'):
     if ck.get('arch') == 'deep':
         net = DeepQNetwork(hidden_sizes=ck['hidden_sizes'])
     else:
-        net = QNetwork(hidden_size=ck['hidden_size'])
+        net = QNetwork(hidden_size=ck['hidden_size'], blind_units=ck.get('blind_units', 0))
     if isinstance(which, int):
         snaps = dict(ck.get('snapshots', []))
         if which not in snaps:

@@ -343,3 +343,75 @@ class TestLoadCheckpoint:
             train_deep.train(hidden_sizes=[8, 4], seed=0, save_path=str(tmp_path / 'd.pt'))
         net, ck = load_checkpoint(tmp_path / 'd.pt')
         assert isinstance(net, DeepQNetwork) and 'best_state_dict' in ck
+
+
+# ---------------------------------------------------------------------------
+# Dealer-blind hidden units (--blind-units)
+# ---------------------------------------------------------------------------
+
+def _dealer_inputs(total=0.7, is_soft=0.0):
+    """One input row per dealer upcard, same player total/softness."""
+    x = torch.zeros(10, INPUT_SIZE)
+    x[:, 0], x[:, 1] = total, is_soft
+    x[torch.arange(10), 2 + torch.arange(10)] = 1.0
+    return x
+
+
+class TestBlindUnits:
+    def test_default_is_unchanged(self):
+        torch.manual_seed(3)
+        plain = QNetwork(4).state_dict()
+        torch.manual_seed(3)
+        zero = QNetwork(4, blind_units=0).state_dict()
+        assert plain.keys() == zero.keys()
+        assert all(torch.equal(plain[k], zero[k]) for k in plain)
+
+    def test_blind_rows_start_at_zero_and_others_do_not(self):
+        w = QNetwork(4, blind_units=2).net[0].weight
+        assert not w[:2, 2:].any()
+        assert w[2:, 2:].abs().sum() > 0
+        assert w[:2, :2].abs().sum() > 0           # total and softness weights stay free
+
+    def test_blind_rows_stay_zero_through_training(self):
+        policy_net = QNetwork(4, blind_units=2)
+        target_net = QNetwork(4, blind_units=2)
+        target_net.load_state_dict(policy_net.state_dict())
+        optimizer = torch.optim.Adam(policy_net.parameters(), lr=1e-2)
+        dealer_before = policy_net.net[0].weight[2:, 2:].clone()
+        for _ in range(20):
+            _update(policy_net, target_net, optimizer, _make_buffer(BATCH_SIZE // 2, BATCH_SIZE // 2))
+        w = policy_net.net[0].weight
+        assert not w[:2, 2:].any()
+        assert not torch.equal(w[2:, 2:], dealer_before)
+
+    def test_blind_unit_activation_ignores_dealer(self):
+        net = QNetwork(4, blind_units=1)
+        h = torch.relu(net.net[0](_dealer_inputs()))
+        assert torch.allclose(h[:, 0], h[0, 0].expand(10))
+
+    def test_invalid_count_raises(self):
+        with pytest.raises(ValueError):
+            QNetwork(4, blind_units=5)
+        with pytest.raises(ValueError):
+            QNetwork(4, blind_units=-1)
+
+    def test_checkpoint_round_trip(self, tmp_path):
+        from model import load_checkpoint
+        path, ck = _snap_train(tmp_path, seed=0, blind_units=2)
+        assert ck['blind_units'] == 2
+        for state in (ck['state_dict'], ck['best_state_dict']):
+            assert not state['net.0.weight'][:2, 2:].any()
+        net, _ = load_checkpoint(path)
+        assert net.blind_units == 2
+
+    def test_old_checkpoint_loads_as_unblinded(self, tmp_path):
+        from model import load_checkpoint
+        torch.save({'state_dict': QNetwork(4).state_dict(), 'hidden_size': 4, 'history': []},
+                   tmp_path / 'old.pt')
+        net, _ = load_checkpoint(tmp_path / 'old.pt')
+        assert net.blind_units == 0
+
+    def test_parse_args(self):
+        from train import parse_args
+        assert parse_args([]).blind_units == 0
+        assert parse_args(['--blind-units', '2']).blind_units == 2

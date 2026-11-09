@@ -205,10 +205,22 @@ def from_policy(policy_fn):
             for t, s, u in STATES}
 
 
+_STATE_TENSORS = None
+
+
+def state_tensors():
+    """(len(STATES), INPUT_SIZE) network inputs for STATES, in order (built once)."""
+    global _STATE_TENSORS
+    if _STATE_TENSORS is None:
+        _STATE_TENSORS = torch.stack([state_to_tensor(synthetic_hand(t, s), upcard_str(u))
+                                      for t, s, u in STATES])
+    return _STATE_TENSORS
+
+
 def net_q_values(net):
     """{state: (Q_net(stand), Q_net(hit))} from the network's own estimates."""
     net.eval()
-    x = torch.stack([state_to_tensor(synthetic_hand(t, s), upcard_str(u)) for t, s, u in STATES])
+    x = state_tensors()
     with torch.no_grad():
         out = net(x)
     return {k: (out[i, 0].item(), out[i, 1].item()) for i, k in enumerate(STATES)}

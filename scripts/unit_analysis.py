@@ -141,11 +141,13 @@ def plot_threshold_effect(W1, b1, W2, hidden_size):
     vmax = max(vmax, 1e-9)
 
     def row_label(i):
+        # A dealer-blind unit (train.py --blind-units) has all-zero dealer weights.
+        name = f'Unit {i} (dealer-blind)' if not np.any(W1[i, 2:]) else f'Unit {i}'
         if abs(slopes[i]) < 1e-9:
-            return f'Unit {i}: flat'
+            return f'{name}: flat'
         side   = '≥t' if slopes[i] > 0 else '≤t'
         effect = 'HIT' if hit_polarity[i] > 0 else 'STAND'
-        return f'Unit {i}: fires {side} → {effect}, {gains[i]:+.2f}/pt past t'
+        return f'{name}: fires {side} → {effect}, {gains[i]:+.2f}/pt past t'
 
     fig, axes = plt.subplots(1, 2, figsize=(12, 1.9 + 0.55 * hidden_size), layout='constrained')
     cmap = plt.get_cmap('RdBu_r')  # red = toward hit, blue = toward stand

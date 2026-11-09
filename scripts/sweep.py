@@ -7,6 +7,8 @@ already exists are skipped, so an interrupted sweep can be resumed.
 Usage:
     python scripts/sweep.py --hidden 8 --seeds 1 2 3 --eps-end 0.05 0.01 --lr-end none 1e-4
     python scripts/sweep.py --hidden 16 16 8 --seeds 1 2 3          # multi-layer (train_deep.py)
+    python scripts/sweep.py --hidden 4 --blind-units 0 1 2 --seeds 1 2 3 4   # dealer-blind units
+    python scripts/sweep.py --hidden 6 --blind-units 2 --revive --revive-freq 1000  # revive dead units
     python scripts/sweep.py --summarize models/sweep                # summary only
 """
 
@@ -30,22 +32,42 @@ def _lr_arg(v):
     return None if v.lower() in ('none', 'const') else float(v)
 
 
-def config_name(hidden, gamma, eps_end, lr_end):
+def config_name(hidden, gamma, eps_end, lr_end, blind_units=0, revive=False, bias_init=None,
+                revive_freq=None):
     h = 'h' + '-'.join(map(str, hidden)) if len(hidden) > 1 else f'h{hidden[0]}'
     lr = 'lrconst' if lr_end is None else f'lr{lr_end:g}'
-    return f"{h}_g{gamma:g}_eps{eps_end:g}_{lr}"
+    blind = f'_b{blind_units}' if blind_units else ''
+    rv = ('_rv' + (f'{revive_freq}' if revive_freq not in (None, 5000) else '')) if revive else ''
+    bi = f'_bi{bias_init:g}' if bias_init is not None else ''
+    return f"{h}{blind}_g{gamma:g}_eps{eps_end:g}_{lr}{rv}{bi}"
 
 
-def build_runs(hidden, seeds, gammas, eps_ends, lr_ends, episodes, out_dir):
-    script = 'train_deep.py' if len(hidden) > 1 else 'train.py'
+def build_runs(hidden, seeds, gammas, eps_ends, lr_ends, episodes, out_dir, blind_units=(0,),
+               revive=False, bias_init=None, revive_freq=None):
+    deep = len(hidden) > 1
+    if deep and (any(blind_units) or revive or bias_init is not None):
+        raise ValueError('--blind-units, --revive and --bias-init only apply to single-layer nets (train.py)')
+    if any(b > hidden[0] for b in blind_units):
+        raise ValueError(f'--blind-units can be at most the hidden size ({hidden[0]})')
+    script = 'train_deep.py' if deep else 'train.py'
     runs = []
-    for gamma, eps_end, lr_end, seed in itertools.product(gammas, eps_ends, lr_ends, seeds):
-        out = Path(out_dir) / f"{config_name(hidden, gamma, eps_end, lr_end)}_s{seed}.pt"
+    for blind, gamma, eps_end, lr_end, seed in itertools.product(
+            blind_units, gammas, eps_ends, lr_ends, seeds):
+        name = config_name(hidden, gamma, eps_end, lr_end, blind, revive, bias_init, revive_freq)
+        out = Path(out_dir) / f"{name}_s{seed}.pt"
         cmd = [sys.executable, '-u', str(ROOT / script), '--hidden', *map(str, hidden),
                '--seed', str(seed), '--gamma', str(gamma), '--eps-end', str(eps_end),
                '--episodes', str(episodes), '--out', str(out)]
         if lr_end is not None:
             cmd += ['--lr-end', str(lr_end)]
+        if blind:
+            cmd += ['--blind-units', str(blind)]
+        if revive:
+            cmd += ['--revive']
+            if revive_freq is not None:
+                cmd += ['--revive-freq', str(revive_freq)]
+        if bias_init is not None:
+            cmd += ['--bias-init', str(bias_init)]
         runs.append((out, cmd))
     return runs
 
@@ -87,7 +109,8 @@ def summarize(paths):
         if 'final_ev' not in ck:
             continue            # pre-snapshot checkpoint; nothing exact stored
         hidden = tuple(ck['hidden_sizes']) if ck.get('arch') == 'deep' else (ck['hidden_size'],)
-        key = config_name(hidden, ck['gamma'], ck['eps_end'], ck['lr_end'])
+        key = config_name(hidden, ck['gamma'], ck['eps_end'], ck['lr_end'], ck.get('blind_units', 0),
+                          ck.get('revive', False), ck.get('bias_init'), ck.get('revive_freq'))
         groups.setdefault(key, []).append(ck)
     rows = []
     for key, cks in groups.items():
@@ -119,6 +142,14 @@ def main(argv=None):
     ap.add_argument('--eps-end', type=float, nargs='+', default=[0.05])
     ap.add_argument('--lr-end', type=_lr_arg, nargs='+', default=[None],
                     help="final learning rates; 'none' = constant")
+    ap.add_argument('--blind-units', type=int, nargs='+', default=[0],
+                    help='numbers of dealer-blind hidden units to sweep (single-layer only; default 0 = off)')
+    ap.add_argument('--revive', action='store_true',
+                    help='re-initialize dead hidden units during training (single-layer only)')
+    ap.add_argument('--revive-freq', type=int, default=None,
+                    help='episodes between dead-unit checks with --revive (default 5000)')
+    ap.add_argument('--bias-init', type=float, default=None,
+                    help='constant first-layer bias at init (single-layer only; default: torch random)')
     ap.add_argument('--episodes', type=int, default=200_000)
     # Each job is a full Python + torch process, so memory, not cores, is the
     # limit: 16 parallel jobs exhausted RAM on the dev machine (2026-11-05).
@@ -131,7 +162,8 @@ def main(argv=None):
     if a.summarize:
         paths = sorted(Path(a.summarize).glob('*.pt'))
     else:
-        runs = build_runs(a.hidden, a.seeds, a.gamma, a.eps_end, a.lr_end, a.episodes, a.out_dir)
+        runs = build_runs(a.hidden, a.seeds, a.gamma, a.eps_end, a.lr_end, a.episodes,
+                          a.out_dir, a.blind_units, a.revive, a.bias_init, a.revive_freq)
         run_sweep(runs, a.jobs)
         paths = [o for o, _ in runs if o.exists()]
     print_summary(*summarize(paths))
