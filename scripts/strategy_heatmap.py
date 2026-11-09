@@ -2,9 +2,9 @@
 
 Player total on x, dealer upcard on y, color = model's hit advantage
 (Q[hit] - Q[stand]). Hard and soft totals get separate grids since basic
-strategy treats them differently. The black contour marks the basic-strategy
-hit/stand boundary, so you can see at a glance where a model agrees or
-diverges.
+strategy treats them differently. The black outline marks the basic-strategy
+hit/stand boundary, drawn along cell edges, so you can see at a glance where
+a model agrees or diverges.
 
 Usage:
     python scripts/strategy_heatmap.py models/qnet_h8.pt models/qnet_h16.pt
@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import numpy as np
 import torch
 import matplotlib.pyplot as plt
+from matplotlib.collections import LineCollection
 from matplotlib.colors import TwoSlopeNorm
 
 from cardTools import Hand
@@ -65,6 +66,22 @@ def build_grid(policy_fn, totals, is_soft):
     return grid
 
 
+def cell_boundary_segments(grid):
+    """Line segments along the cell edges that separate cells with different values.
+
+    Cells are centered on integer coordinates (as imshow draws them), so the edge
+    between columns j and j+1 sits at x = j + 0.5 and the edge between rows i and
+    i+1 at y = i + 0.5. Returns a list of ((x0, y0), (x1, y1)) in data coordinates.
+    """
+    grid = np.asarray(grid)
+    segs = []
+    rows, cols = np.nonzero(grid[:, 1:] != grid[:, :-1])       # neighbors left/right
+    segs += [((j + 0.5, i - 0.5), (j + 0.5, i + 0.5)) for i, j in zip(rows, cols)]
+    rows, cols = np.nonzero(grid[1:, :] != grid[:-1, :])       # neighbors above/below
+    segs += [((j - 0.5, i + 0.5), (j + 0.5, i + 0.5)) for i, j in zip(rows, cols)]
+    return segs
+
+
 def model_hit_advantage(net):
     """Wrap a trained QNetwork as policy(hand, dealer_upcard) -> Q[hit] - Q[stand]."""
     net.eval()
@@ -105,7 +122,8 @@ def plot_heatmaps(checkpoint_paths):
             m    = max(abs(hit_adv.min()), abs(hit_adv.max()), 1e-6)
             norm = TwoSlopeNorm(vmin=-m, vcenter=0, vmax=m)
             im   = ax.imshow(hit_adv, cmap='RdBu_r', norm=norm, aspect='auto', origin='lower')
-            ax.contour(basic, levels=[0.5], colors='black', linewidths=1.2)
+            ax.add_collection(LineCollection(cell_boundary_segments(basic), colors='black',
+                                             linewidths=1.6, capstyle='projecting'))
 
             ax.set_xticks(range(len(totals)))
             ax.set_xticklabels(totals, fontsize=6)
