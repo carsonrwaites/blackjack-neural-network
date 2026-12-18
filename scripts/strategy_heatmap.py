@@ -7,8 +7,8 @@ hit/stand boundary, drawn along cell edges, so you can see at a glance where
 a model agrees or diverges.
 
 Usage:
-    python scripts/strategy_heatmap.py models/qnet_h8.pt models/qnet_h16.pt
-    python scripts/strategy_heatmap.py          # defaults to models/qnet_h8.pt
+    python scripts/strategy_heatmap.py models/qnet_h3.pt models/qnet_h4.pt
+    python scripts/strategy_heatmap.py          # defaults to models/qnet_h4.pt
 """
 
 import sys
@@ -142,9 +142,10 @@ def plot_heatmaps(checkpoint_paths):
                   '(color = model hit advantage, black outline = basic-strategy hit/stand boundary)',
                   fontsize=9)
     fig.tight_layout()
-    plt.show()
+    return fig
 
 
 if __name__ == '__main__':
-    paths = sys.argv[1:] or ['models/qnet_h8.pt']
+    paths = sys.argv[1:] or ['models/qnet_h4.pt']
     plot_heatmaps(paths)
+    plt.show()

@@ -1,8 +1,8 @@
 """Plot training curves for one or more saved checkpoints against baselines.
 
 Usage:
-    python scripts/plot.py models/qnet_h8.pt models/qnet_h16.pt
-    python scripts/plot.py          # defaults to models/qnet_h8.pt
+    python scripts/plot.py models/qnet_h3.pt models/qnet_h4.pt
+    python scripts/plot.py          # defaults to models/qnet_h4.pt
 """
 
 import json
@@ -21,7 +21,10 @@ BASELINE_CACHE = Path(__file__).resolve().parent / 'baseline_cache.json'
 def _arch_label(ck):
     if ck.get('arch') == 'deep':
         return f"deep{list(ck['hidden_sizes'])}"
-    return f"hidden={ck['hidden_size']}"
+    label = f"hidden={ck['hidden_size']}"
+    if ck.get('blind_units'):
+        label += f", {ck['blind_units']} dealer-blind"
+    return label
 
 
 def load_checkpoint(path):
@@ -102,9 +105,10 @@ def plot_runs(checkpoint_paths, baseline_hands=BASELINE_HANDS):
     ax.legend()
     ax.grid(True, alpha=0.3)
     fig.tight_layout()
-    plt.show()
+    return fig
 
 
 if __name__ == '__main__':
-    paths = sys.argv[1:] or ['models/qnet_h8.pt']
+    paths = sys.argv[1:] or ['models/qnet_h4.pt']
     plot_runs(paths)
+    plt.show()

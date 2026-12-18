@@ -1,0 +1,23 @@
+Training for 200,000 episodes  (hidden=3, lr=0.001->0.0001, gamma=1.0, eps_end=0.01, seed=3)
+ep  10,000 | eps=0.901 | W 0.294  P 0.041  L 0.664  (net=-0.370) | greedy EV -0.1915
+ep  20,000 | eps=0.802 | W 0.300  P 0.046  L 0.654  (net=-0.354) | greedy EV -0.1872
+ep  30,000 | eps=0.703 | W 0.322  P 0.046  L 0.632  (net=-0.310) | greedy EV -0.1894
+ep  40,000 | eps=0.604 | W 0.323  P 0.049  L 0.629  (net=-0.306) | greedy EV -0.1898
+ep  50,000 | eps=0.505 | W 0.338  P 0.047  L 0.614  (net=-0.276) | greedy EV -0.1890
+ep  60,000 | eps=0.406 | W 0.353  P 0.048  L 0.599  (net=-0.246) | greedy EV -0.1898
+ep  70,000 | eps=0.307 | W 0.356  P 0.049  L 0.595  (net=-0.239) | greedy EV -0.1872
+ep  80,000 | eps=0.208 | W 0.362  P 0.050  L 0.588  (net=-0.226) | greedy EV -0.1877
+ep  90,000 | eps=0.109 | W 0.377  P 0.054  L 0.569  (net=-0.192) | greedy EV -0.1858
+ep 100,000 | eps=0.010 | W 0.374  P 0.055  L 0.571  (net=-0.196) | greedy EV -0.1877
+ep 110,000 | eps=0.010 | W 0.373  P 0.053  L 0.574  (net=-0.201) | greedy EV -0.1858
+ep 120,000 | eps=0.010 | W 0.391  P 0.055  L 0.554  (net=-0.164) | greedy EV -0.1858
+ep 130,000 | eps=0.010 | W 0.380  P 0.056  L 0.564  (net=-0.185) | greedy EV -0.1858
+ep 140,000 | eps=0.010 | W 0.386  P 0.052  L 0.562  (net=-0.176) | greedy EV -0.1858
+ep 150,000 | eps=0.010 | W 0.381  P 0.057  L 0.562  (net=-0.181) | greedy EV -0.1848
+ep 160,000 | eps=0.010 | W 0.370  P 0.057  L 0.573  (net=-0.203) | greedy EV -0.1858
+ep 170,000 | eps=0.010 | W 0.376  P 0.050  L 0.573  (net=-0.197) | greedy EV -0.1858
+ep 180,000 | eps=0.010 | W 0.387  P 0.053  L 0.561  (net=-0.174) | greedy EV -0.1858
+ep 190,000 | eps=0.010 | W 0.380  P 0.051  L 0.569  (net=-0.189) | greedy EV -0.1858
+ep 200,000 | eps=0.010 | W 0.382  P 0.053  L 0.566  (net=-0.184) | greedy EV -0.1858
+
+Done. 18,596 hands skipped (dealer BJ / player natural). Final greedy EV -0.1858; best greedy EV -0.1848 at ep 150,000; saved -> D:\Big Data Analysis\PycharmProjects\blackjackBot\models\sweep\h3_g1_eps0.01_lr0.0001_s3.pt

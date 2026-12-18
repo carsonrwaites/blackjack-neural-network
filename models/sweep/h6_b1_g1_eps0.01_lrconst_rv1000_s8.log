@@ -1,0 +1,13 @@
+Training for 100,000 episodes  (hidden=6, blind_units=1, revive every 1,000, lr=0.001, gamma=1.0, eps_end=0.01, seed=8)
+ep  10,000 | eps=0.901 | W 0.287  P 0.046  L 0.667  (net=-0.380) | greedy EV -0.0556
+ep  20,000 | eps=0.802 | W 0.299  P 0.051  L 0.651  (net=-0.352) | greedy EV -0.0557
+ep  30,000 | eps=0.703 | W 0.320  P 0.052  L 0.628  (net=-0.308) | greedy EV -0.0612
+ep  40,000 | eps=0.604 | W 0.326  P 0.057  L 0.617  (net=-0.290) | greedy EV -0.0607
+ep  50,000 | eps=0.505 | W 0.343  P 0.063  L 0.594  (net=-0.251) | greedy EV -0.0588
+ep  60,000 | eps=0.406 | W 0.346  P 0.069  L 0.585  (net=-0.240) | greedy EV -0.0570
+ep  70,000 | eps=0.307 | W 0.369  P 0.067  L 0.564  (net=-0.195) | greedy EV -0.0583
+ep  80,000 | eps=0.208 | W 0.383  P 0.081  L 0.536  (net=-0.153) | greedy EV -0.0567
+ep  90,000 | eps=0.109 | W 0.405  P 0.084  L 0.511  (net=-0.106) | greedy EV -0.0568
+ep 100,000 | eps=0.010 | W 0.424  P 0.084  L 0.492  (net=-0.068) | greedy EV -0.0587
+
+Done. 9,286 hands skipped (dealer BJ / player natural). Final greedy EV -0.0587; best greedy EV -0.0548 at ep 25,000; 2 unit revival(s); saved -> D:\Big Data Analysis\PycharmProjects\blackjackBot\models\sweep\h6_b1_g1_eps0.01_lrconst_rv1000_s8.pt

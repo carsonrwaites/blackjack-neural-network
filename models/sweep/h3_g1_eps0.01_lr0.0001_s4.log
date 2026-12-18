@@ -1,0 +1,23 @@
+Training for 200,000 episodes  (hidden=3, lr=0.001->0.0001, gamma=1.0, eps_end=0.01, seed=4)
+ep  10,000 | eps=0.901 | W 0.284  P 0.044  L 0.672  (net=-0.389) | greedy EV -0.0700
+ep  20,000 | eps=0.802 | W 0.306  P 0.042  L 0.653  (net=-0.347) | greedy EV -0.0544
+ep  30,000 | eps=0.703 | W 0.309  P 0.053  L 0.638  (net=-0.329) | greedy EV -0.0626
+ep  40,000 | eps=0.604 | W 0.312  P 0.059  L 0.629  (net=-0.317) | greedy EV -0.0583
+ep  50,000 | eps=0.505 | W 0.341  P 0.058  L 0.600  (net=-0.259) | greedy EV -0.0599
+ep  60,000 | eps=0.406 | W 0.355  P 0.066  L 0.579  (net=-0.223) | greedy EV -0.0607
+ep  70,000 | eps=0.307 | W 0.369  P 0.069  L 0.562  (net=-0.193) | greedy EV -0.0591
+ep  80,000 | eps=0.208 | W 0.383  P 0.078  L 0.539  (net=-0.155) | greedy EV -0.0549
+ep  90,000 | eps=0.109 | W 0.395  P 0.078  L 0.527  (net=-0.132) | greedy EV -0.0594
+ep 100,000 | eps=0.010 | W 0.420  P 0.083  L 0.496  (net=-0.076) | greedy EV -0.0542
+ep 110,000 | eps=0.010 | W 0.433  P 0.082  L 0.485  (net=-0.053) | greedy EV -0.0613
+ep 120,000 | eps=0.010 | W 0.425  P 0.080  L 0.494  (net=-0.069) | greedy EV -0.0615
+ep 130,000 | eps=0.010 | W 0.422  P 0.091  L 0.487  (net=-0.066) | greedy EV -0.0581
+ep 140,000 | eps=0.010 | W 0.434  P 0.090  L 0.476  (net=-0.042) | greedy EV -0.0562
+ep 150,000 | eps=0.010 | W 0.419  P 0.089  L 0.492  (net=-0.074) | greedy EV -0.0561
+ep 160,000 | eps=0.010 | W 0.431  P 0.087  L 0.481  (net=-0.050) | greedy EV -0.0558
+ep 170,000 | eps=0.010 | W 0.424  P 0.091  L 0.485  (net=-0.061) | greedy EV -0.0560
+ep 180,000 | eps=0.010 | W 0.428  P 0.088  L 0.484  (net=-0.057) | greedy EV -0.0558
+ep 190,000 | eps=0.010 | W 0.418  P 0.092  L 0.490  (net=-0.072) | greedy EV -0.0565
+ep 200,000 | eps=0.010 | W 0.431  P 0.091  L 0.478  (net=-0.047) | greedy EV -0.0556
+
+Done. 18,657 hands skipped (dealer BJ / player natural). Final greedy EV -0.0556; best greedy EV -0.0542 at ep 100,000; saved -> D:\Big Data Analysis\PycharmProjects\blackjackBot\models\sweep\h3_g1_eps0.01_lr0.0001_s4.pt

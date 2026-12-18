@@ -218,7 +218,8 @@ def plot_reconstruction(net, W1, b1, W2, b2, hidden_size):
     return fig
 
 
-def main(path):
+def make_figures(path):
+    """(activations, threshold effect, reconstruction) figures for a single-hidden-layer checkpoint."""
     ck = torch.load(path, weights_only=True)
     if ck.get('arch') == 'deep':
         raise ValueError(
@@ -230,10 +231,13 @@ def main(path):
     W1, b1, W2, b2 = get_weights(net)
     hidden_size = W1.shape[0]
 
-    plot_unit_activations(W1, b1, W2, b2, hidden_size)
-    plot_threshold_effect(W1, b1, W2, hidden_size)
-    plot_reconstruction(net, W1, b1, W2, b2, hidden_size)
+    return (plot_unit_activations(W1, b1, W2, b2, hidden_size),
+            plot_threshold_effect(W1, b1, W2, hidden_size),
+            plot_reconstruction(net, W1, b1, W2, b2, hidden_size))
 
+
+def main(path):
+    make_figures(path)
     plt.show()
 
 

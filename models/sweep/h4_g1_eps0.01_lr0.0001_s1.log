@@ -1,0 +1,23 @@
+Training for 200,000 episodes  (hidden=4, lr=0.001->0.0001, gamma=1.0, eps_end=0.01, seed=1)
+ep  10,000 | eps=0.901 | W 0.288  P 0.045  L 0.667  (net=-0.378) | greedy EV -0.0615
+ep  20,000 | eps=0.802 | W 0.293  P 0.051  L 0.656  (net=-0.363) | greedy EV -0.0608
+ep  30,000 | eps=0.703 | W 0.307  P 0.056  L 0.637  (net=-0.330) | greedy EV -0.0668
+ep  40,000 | eps=0.604 | W 0.324  P 0.051  L 0.625  (net=-0.301) | greedy EV -0.0644
+ep  50,000 | eps=0.505 | W 0.335  P 0.063  L 0.602  (net=-0.267) | greedy EV -0.0649
+ep  60,000 | eps=0.406 | W 0.355  P 0.066  L 0.579  (net=-0.224) | greedy EV -0.0647
+ep  70,000 | eps=0.307 | W 0.370  P 0.073  L 0.557  (net=-0.187) | greedy EV -0.0616
+ep  80,000 | eps=0.208 | W 0.375  P 0.083  L 0.542  (net=-0.167) | greedy EV -0.0643
+ep  90,000 | eps=0.109 | W 0.397  P 0.084  L 0.519  (net=-0.122) | greedy EV -0.0625
+ep 100,000 | eps=0.010 | W 0.413  P 0.086  L 0.501  (net=-0.087) | greedy EV -0.0658
+ep 110,000 | eps=0.010 | W 0.420  P 0.088  L 0.492  (net=-0.072) | greedy EV -0.0644
+ep 120,000 | eps=0.010 | W 0.419  P 0.091  L 0.489  (net=-0.070) | greedy EV -0.0642
+ep 130,000 | eps=0.010 | W 0.416  P 0.095  L 0.488  (net=-0.072) | greedy EV -0.0634
+ep 140,000 | eps=0.010 | W 0.421  P 0.089  L 0.490  (net=-0.069) | greedy EV -0.0639
+ep 150,000 | eps=0.010 | W 0.412  P 0.089  L 0.499  (net=-0.087) | greedy EV -0.0660
+ep 160,000 | eps=0.010 | W 0.424  P 0.088  L 0.487  (net=-0.063) | greedy EV -0.0674
+ep 170,000 | eps=0.010 | W 0.418  P 0.083  L 0.499  (net=-0.081) | greedy EV -0.0676
+ep 180,000 | eps=0.010 | W 0.417  P 0.093  L 0.490  (net=-0.073) | greedy EV -0.0645
+ep 190,000 | eps=0.010 | W 0.427  P 0.090  L 0.483  (net=-0.056) | greedy EV -0.0668
+ep 200,000 | eps=0.010 | W 0.418  P 0.089  L 0.493  (net=-0.075) | greedy EV -0.0676
+
+Done. 18,662 hands skipped (dealer BJ / player natural). Final greedy EV -0.0676; best greedy EV -0.0607 at ep 85,000; saved -> D:\Big Data Analysis\PycharmProjects\blackjackBot\models\sweep\h4_g1_eps0.01_lr0.0001_s1.pt

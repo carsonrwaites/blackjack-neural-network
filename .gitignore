@@ -2,11 +2,11 @@
 .idea/
 
 *.pt
+!models/**/*.pt
 scripts/baseline_cache.json
 CLAUDE.md
 docs/
 
-models/
 
 
 __pycache__/

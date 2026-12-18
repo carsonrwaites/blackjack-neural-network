@@ -1,0 +1,23 @@
+Training for 200,000 episodes  (hidden=3, lr=0.001->0.0001, gamma=1.0, eps_end=0.01, seed=2)
+ep  10,000 | eps=0.901 | W 0.285  P 0.045  L 0.670  (net=-0.385) | greedy EV -0.0870
+ep  20,000 | eps=0.802 | W 0.309  P 0.043  L 0.648  (net=-0.338) | greedy EV -0.0823
+ep  30,000 | eps=0.703 | W 0.306  P 0.051  L 0.643  (net=-0.337) | greedy EV -0.0720
+ep  40,000 | eps=0.604 | W 0.333  P 0.055  L 0.613  (net=-0.280) | greedy EV -0.0735
+ep  50,000 | eps=0.505 | W 0.343  P 0.062  L 0.596  (net=-0.253) | greedy EV -0.0732
+ep  60,000 | eps=0.406 | W 0.365  P 0.066  L 0.569  (net=-0.204) | greedy EV -0.0658
+ep  70,000 | eps=0.307 | W 0.368  P 0.072  L 0.560  (net=-0.192) | greedy EV -0.0692
+ep  80,000 | eps=0.208 | W 0.386  P 0.074  L 0.540  (net=-0.154) | greedy EV -0.0702
+ep  90,000 | eps=0.109 | W 0.397  P 0.078  L 0.525  (net=-0.129) | greedy EV -0.0723
+ep 100,000 | eps=0.010 | W 0.402  P 0.095  L 0.503  (net=-0.101) | greedy EV -0.0747
+ep 110,000 | eps=0.010 | W 0.409  P 0.096  L 0.495  (net=-0.086) | greedy EV -0.0772
+ep 120,000 | eps=0.010 | W 0.410  P 0.096  L 0.494  (net=-0.084) | greedy EV -0.0772
+ep 130,000 | eps=0.010 | W 0.404  P 0.098  L 0.498  (net=-0.094) | greedy EV -0.0772
+ep 140,000 | eps=0.010 | W 0.401  P 0.094  L 0.504  (net=-0.103) | greedy EV -0.0772
+ep 150,000 | eps=0.010 | W 0.409  P 0.095  L 0.496  (net=-0.087) | greedy EV -0.0769
+ep 160,000 | eps=0.010 | W 0.410  P 0.093  L 0.497  (net=-0.087) | greedy EV -0.0772
+ep 170,000 | eps=0.010 | W 0.410  P 0.094  L 0.495  (net=-0.085) | greedy EV -0.0772
+ep 180,000 | eps=0.010 | W 0.411  P 0.094  L 0.495  (net=-0.084) | greedy EV -0.0752
+ep 190,000 | eps=0.010 | W 0.397  P 0.101  L 0.502  (net=-0.105) | greedy EV -0.0759
+ep 200,000 | eps=0.010 | W 0.404  P 0.105  L 0.491  (net=-0.088) | greedy EV -0.0772
+
+Done. 18,694 hands skipped (dealer BJ / player natural). Final greedy EV -0.0772; best greedy EV -0.0658 at ep 60,000; saved -> D:\Big Data Analysis\PycharmProjects\blackjackBot\models\sweep\h3_g1_eps0.01_lr0.0001_s2.pt

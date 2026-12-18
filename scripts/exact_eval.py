@@ -18,9 +18,9 @@ Sum over states of reach * regret equals the policy's exact gap to optimal
 they actually cost per hand.
 
 Usage:
-    python scripts/exact_eval.py                       # every checkpoint in models/
-    python scripts/exact_eval.py models/qnet_h8.pt     # specific checkpoints
-    python scripts/exact_eval.py --detail models/qnet_h8.pt [--top 15]
+    python scripts/exact_eval.py                       # every featured checkpoint (models/*.pt)
+    python scripts/exact_eval.py models/qnet_h4.pt     # specific checkpoints
+    python scripts/exact_eval.py --detail models/qnet_h4.pt [--top 15]
     python scripts/exact_eval.py --which final         # final weights instead of best snapshot
     python scripts/exact_eval.py --csv out/            # also write CSVs
 """
