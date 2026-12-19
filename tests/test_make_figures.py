@@ -23,6 +23,17 @@ def test_writes_every_figure(tmp_path):
     assert all((out / name).stat().st_size > 0 for name in expected)
 
 
+def test_writes_hero_when_asked(tmp_path):
+    torch.manual_seed(0)
+    p = tmp_path / 'qnet_h3.pt'
+    torch.save({'state_dict': QNetwork(3).state_dict(), 'hidden_size': 3, 'history': []}, p)
+    out = tmp_path / 'figures'
+    written = mf.make_figures([str(p)], out, curves=False, hero=str(p))
+    names = {q.name for q in written}
+    assert 'hero.png' in names and 'strategy_heatmaps.png' in names
+    assert (out / 'hero.png').stat().st_size > 0
+
+
 def test_featured_are_top_level_only(tmp_path):
     (tmp_path / 'sweep').mkdir()
     for p in ['a.pt', 'b.pt', 'sweep/c.pt', 'notes.txt']:
