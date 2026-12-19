@@ -171,7 +171,7 @@ def main(argv=None):
     p.add_argument('--out', default=str(ROOT / 'figures' / 'hero.png'))
     a = p.parse_args(argv)
     fig = make_hero(a.checkpoint)
-    fig.savefig(a.out, dpi=200, bbox_inches='tight', facecolor='white')
+    fig.savefig(a.out, dpi=150, bbox_inches='tight', facecolor='white')   # as make_figures
     print(f"wrote {a.out}")
 
 
