@@ -1,0 +1,5 @@
+# Tested with Python 3.14 and these versions; older releases may work but are untested.
+torch>=2.13
+numpy>=2.5
+matplotlib>=3.11
+pytest>=9.1
