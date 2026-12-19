@@ -160,7 +160,7 @@ a fixed dealer rank_ $r$:
 
 $$z_{i,r} = 
 w^{total}_i · (\textrm{total}/21)  + 
-w^{soft}_i·\textrm{is_soft} + 
+w^{soft}_i·\textrm{soft} + 
 w^{dealer, r}_i + 
 b_i$$
 
@@ -178,7 +178,7 @@ We will use this to try and determine strategy heuristics later.
 
 $$\textrm{total}=
 [z_{i.r}-b_i-w_i^{dealer,r}-
-w_i^{soft}·\textrm{is_soft}]
+w_i^{soft}·\textrm{soft}]
 ·\frac{21}{w_i^{total}}$$
 
 ### Results
